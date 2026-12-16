@@ -10,7 +10,11 @@ from project import (
     parse_transactions,
 )
 
-st.set_page_config(page_title="FinSight Web", page_icon="🌸", layout="wide")
+st.set_page_config(
+    page_title="FinSight | Personal Finance & Budget Analyzer",
+    page_icon="🌸",
+    layout="wide",
+)
 
 # Custom Aesthetic Pink CSS
 st.markdown(
