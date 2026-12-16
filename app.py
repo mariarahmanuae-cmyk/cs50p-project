@@ -59,8 +59,11 @@ st.markdown(
 )
 
 st.title("🌸 FinSight — Personal Finance & Budget Analyzer")
-st.caption("Upload a bank statement CSV to categorize transactions, track budget caps, and export monthly reports.")
-
+st.write(
+    "FinSight is a personal finance and budget analyzer "
+    "designed to help you track income, categorize expenses, "
+    "manage monthly budgets, monitor savings, and generate reports."
+)
 # 1. Sidebar: Upload CSV, pick month, and customize budgets
 with st.sidebar:
     st.header("🌷 1. Upload Statement")
