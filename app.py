@@ -78,7 +78,6 @@ with st.sidebar:
             step=25.0,
         )
 
-
     st.header("🏷️ 3. Custom Category Rules (v3.0)")
     rules_text = st.text_area(
         "One rule per line: keyword = Category",
@@ -91,6 +90,7 @@ with st.sidebar:
             kw, cat = line.split("=", 1)
             if kw.strip() and cat.strip():
                 custom_rules[kw.strip()] = cat.strip()
+
 # 2. Load transactions using your existing parse_transactions() function
 transactions = []
 try:
@@ -99,18 +99,6 @@ try:
             tmp.write(uploaded_file.getvalue())
             tmp_path = tmp.name
         transactions = parse_transactions(tmp_path, month_filter=month_filter)
-        transactions, health = validate_and_deduplicate(transactions)
-        transactions = apply_custom_rules(transactions, custom_rules)
-
-        if health["duplicates_removed"] > 0:
-            st.warning(
-                f"Data Validation (v3.0): Removed {health['duplicates_removed']} duplicate "
-                f"transaction(s). Analyzing {health['clean_count']} unique rows."
-            )
-        else:
-            st.success(
-                f"Data Validation (v3.0): All {health['clean_count']} transactions are unique and validated."
-            )
         Path(tmp_path).unlink(missing_ok=True)
     elif use_sample and Path("sample_bank.csv").exists():
         transactions = parse_transactions("sample_bank.csv", month_filter=month_filter)
@@ -121,6 +109,20 @@ except ValueError as err:
 if not transactions:
     st.info("Upload a CSV file or check 'Use sample_bank.csv instead' in the sidebar to view your dashboard.")
     st.stop()
+
+# 2b. Validate, deduplicate, and apply custom rules (v3.0) for BOTH uploaded & sample CSVs
+transactions, health = validate_and_deduplicate(transactions)
+transactions = apply_custom_rules(transactions, custom_rules)
+
+if health["duplicates_removed"] > 0:
+    st.warning(
+        f"Data Validation (v3.0): Removed {health['duplicates_removed']} duplicate "
+        f"transaction(s). Analyzing {health['clean_count']} unique rows."
+    )
+else:
+    st.success(
+        f"Data Validation (v3.0): All {health['clean_count']} transactions are unique and validated."
+    )
 
 # 3. Run your existing analyze_budgets() engine
 report = analyze_budgets(transactions, custom_budgets)
