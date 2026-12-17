@@ -6,15 +6,13 @@ import streamlit as st
 
 from project import (
     analyze_budgets,
+    apply_custom_rules,
     load_or_init_budgets,
     parse_transactions,
+    validate_and_deduplicate,
 )
 
-st.set_page_config(
-    page_title="FinSight | Personal Finance & Budget Analyzer",
-    page_icon="🌸",
-    layout="wide",
-)
+st.set_page_config(page_title="FinSight Web", page_icon="🌸", layout="wide")
 
 # Custom Aesthetic Pink CSS
 st.markdown(
@@ -59,11 +57,8 @@ st.markdown(
 )
 
 st.title("🌸 FinSight — Personal Finance & Budget Analyzer")
-st.write(
-    "FinSight is a personal finance and budget analyzer "
-    "designed to help you track income, categorize expenses, "
-    "manage monthly budgets, monitor savings, and generate reports."
-)
+st.caption("Upload a bank statement CSV to categorize transactions, track budget caps, and export monthly reports.")
+
 # 1. Sidebar: Upload CSV, pick month, and customize budgets
 with st.sidebar:
     st.header("🌷 1. Upload Statement")
@@ -83,6 +78,19 @@ with st.sidebar:
             step=25.0,
         )
 
+
+    st.header("🏷️ 3. Custom Category Rules (v3.0)")
+    rules_text = st.text_area(
+        "One rule per line: keyword = Category",
+        placeholder="talabat = Food\netisalat = Utilities\ncareem = Transport",
+        height=100,
+    )
+    custom_rules = {}
+    for line in rules_text.splitlines():
+        if "=" in line:
+            kw, cat = line.split("=", 1)
+            if kw.strip() and cat.strip():
+                custom_rules[kw.strip()] = cat.strip()
 # 2. Load transactions using your existing parse_transactions() function
 transactions = []
 try:
@@ -91,6 +99,18 @@ try:
             tmp.write(uploaded_file.getvalue())
             tmp_path = tmp.name
         transactions = parse_transactions(tmp_path, month_filter=month_filter)
+        transactions, health = validate_and_deduplicate(transactions)
+        transactions = apply_custom_rules(transactions, custom_rules)
+
+        if health["duplicates_removed"] > 0:
+            st.warning(
+                f"Data Validation (v3.0): Removed {health['duplicates_removed']} duplicate "
+                f"transaction(s). Analyzing {health['clean_count']} unique rows."
+            )
+        else:
+            st.success(
+                f"Data Validation (v3.0): All {health['clean_count']} transactions are unique and validated."
+            )
         Path(tmp_path).unlink(missing_ok=True)
     elif use_sample and Path("sample_bank.csv").exists():
         transactions = parse_transactions("sample_bank.csv", month_filter=month_filter)
