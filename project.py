@@ -1,5 +1,6 @@
 import argparse
 import csv
+from datetime import datetime
 import json
 import re
 import sys
@@ -271,6 +272,86 @@ def render_dashboard(console: Console, report: dict, source: str, month: str | N
         )
 
     console.print(table)
+def normalize_date(raw_date: str) -> str:
+    """Parse common date formats and return ISO YYYY-MM-DD, or the original string."""
+    raw = str(raw_date).strip()
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(raw, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return raw
+
+
+def parse_amount_row(row: dict) -> float | None:
+    """Extract a signed float amount from either Amount or Debit/Credit columns."""
+    keys = {k.lower().strip(): k for k in row.keys()}
+    if "amount" in keys and str(row[keys["amount"]]).strip() != "":
+        val = str(row[keys["amount"]]).replace(",", "").strip()
+        try:
+            return float(val)
+        except ValueError:
+            return None
+
+    debit = str(row[keys["debit"]]).replace(",", "").strip() if "debit" in keys else ""
+    credit = str(row[keys["credit"]]).replace(",", "").strip() if "credit" in keys else ""
+    try:
+        d_val = float(debit) if debit else 0.0
+        c_val = float(credit) if credit else 0.0
+        if debit or credit:
+            return c_val - d_val
+    except ValueError:
+        return None
+    return None
+
+
+def validate_and_deduplicate(transactions: list[dict]) -> tuple[list[dict], dict]:
+    """Remove duplicate transactions and return (clean_list, health_stats)."""
+    seen = set()
+    clean = []
+    duplicates = 0
+
+    for tx in transactions:
+        norm_date = normalize_date(tx.get("date", ""))
+        desc = str(tx.get("description", "")).strip()
+        amt = round(float(tx.get("amount", 0.0)), 2)
+        key = (norm_date, desc.lower(), amt)
+
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+
+        tx_copy = dict(tx)
+        tx_copy["date"] = norm_date
+        tx_copy["description"] = desc
+        tx_copy["amount"] = amt
+        clean.append(tx_copy)
+
+    stats = {
+        "total_input": len(transactions),
+        "clean_count": len(clean),
+        "duplicates_removed": duplicates,
+    }
+    return clean, stats
+
+
+def apply_custom_rules(transactions: list[dict], custom_rules: dict[str, str]) -> list[dict]:
+    """Override transaction categories when a description matches a custom keyword."""
+    if not custom_rules:
+        return transactions
+
+    updated = []
+    for tx in transactions:
+        tx_copy = dict(tx)
+        desc_lower = str(tx_copy.get("description", "")).lower()
+        for keyword, category in custom_rules.items():
+            if keyword.strip().lower() in desc_lower and keyword.strip():
+                tx_copy["category"] = category.strip()
+                break
+        updated.append(tx_copy)
+    return updated
+
 
 
 if __name__ == "__main__":
